@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atmospheric Storm & Lightning Simulation</title>
+  <!-- Load Tailwind CSS for responsive glassmorphism UI -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono for technical precision -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    /* Custom resets and slider aesthetics */
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #05080f;
+      font-family: 'Inter', sans-serif;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    /* Custom sleek range sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.25);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      background: #7dd3fc;
+      box-shadow: 0 0 10px rgba(125, 211, 252, 0.8);
+      margin-top: -5px;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+      background: #e0f2fe;
+    }
+
+    input[type="range"]::-moz-range-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.25);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      height: 16px;
+      width: 16px;
+      border: none;
+      border-radius: 50%;
+      background: #7dd3fc;
+      box-shadow: 0 0 10px rgba(125, 211, 252, 0.8);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+
+    .mono-num {
+      font-family: 'JetBrains Mono', monospace;
+    }
+  </style>
+</head>
+<body class="relative text-slate-100">
+  <!-- Main Fullscreen Storm Canvas -->
+  <canvas id="stormCanvas"></canvas>
+
+  <!-- Top Header & Quick Action Bar -->
+  <header class="fixed top-4 left-4 right-4 z-20 flex flex-wrap items-center justify-between gap-3 pointer-events-none">
+    <!-- Title Badge -->
+    <div class="pointer-events-auto flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-slate-950/65 backdrop-blur-md border border-slate-700/40 shadow-2xl">
+      <div class="relative flex h-3 w-3">
+        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
+        <span class="relative inline-flex rounded-full h-3 w-3 bg-sky-400"></span>
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-semibold tracking-tight text-slate-100">Tempest Canvas</h1>
+        <p class="text-[11px] text-slate-400 hidden sm:block">Click anywhere in the sky to trigger lightning</p>
+      </div>
+    </div>
+
+    <!-- Action Controls: Audio & Panel Toggle -->
+    <div class="pointer-events-auto flex items-center gap-2">
+      <!-- Strike Now Button -->
+      <button id="strikeBtn" type="button"
+        class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 active:scale-95 text-sky-200 border border-sky-400/30 backdrop-blur-md shadow-lg transition-all text-xs sm:text-sm font-medium">
+        <svg class="w-4 h-4 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+        </svg>
+        <span>Strike</span>
+      </button>
+
+      <!-- Synthesized Thunder & Rain Audio Toggle -->
+      <button id="audioToggleBtn" type="button"
+        class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-950/65 hover:bg-slate-900/80 active:scale-95 text-slate-200 border border-slate-700/40 backdrop-blur-md shadow-lg transition-all text-xs sm:text-sm font-medium"
+        title="Toggle Web Audio Rain & Thunder">
+        <svg id="audioIconOff" class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+        </svg>
+        <svg id="audioIconOn" class="w-4 h-4 text-sky-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+        </svg>
+        <span id="audioLabel" class="hidden sm:inline">Sound Off</span>
+      </button>
+
+      <!-- Collapse / Expand Controls Button -->
+      <button id="togglePanelBtn" type="button"
+        class="p-2.5 rounded-xl bg-slate-950/65 hover:bg-slate-900/80 active:scale-95 text-slate-300 border border-slate-700/40 backdrop-blur-md shadow-lg transition-all"
+        aria-label="Toggle Controls">
+        <svg id="panelChevron" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Floating Atmospheric Control Panel -->
+  <aside id="controlPanel"
+    class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:w-80 z-20 rounded-2xl bg-slate-950/75 backdrop-blur-xl border border-slate-700/50 p-4 sm:p-5 shadow-2xl transition-all duration-300 ease-out">
+    
+    <!-- Preset Quick Buttons -->
+    <div class="flex items-center justify-between gap-1.5 mb-4 pb-3 border-b border-slate-800/80">
+      <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Presets</span>
+      <div class="flex gap-1.5">
+        <button data-preset="drizzle" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800/70 hover:bg-slate-700/80 text-slate-300 transition">Drizzle</button>
+        <button data-preset="storm" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-500/25 border border-sky-400/40 text-sky-200 transition">Storm</button>
+        <button data-preset="tempest" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800/70 hover:bg-slate-700/80 text-slate-300 transition">Tempest</button>
+      </div>
+    </div>
+
+    <!-- Sliders Container -->
+    <div class="space-y-4">
+      <!-- Rain Intensity -->
+      <div>
+        <div class="flex justify-between items-center mb-1.5">
+          <label for="rainSlider" class="text-xs font-medium text-slate-300 flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+            </svg>
+            Rain Intensity
+          </label>
+          <span id="rainValue" class="mono-num text-xs text-sky-300">65%</span>
+        </div>
+        <input id="rainSlider" type="range" min="0" max="100" value="65" class="w-full" />
+      </div>
+
+      <!-- Wind Speed -->
+      <div>
+        <div class="flex justify-between items-center mb-1.5">
+          <label for="windSlider" class="text-xs font-medium text-slate-300 flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-teal-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+            </svg>
+            Wind Velocity
+          </label>
+          <span id="windValue" class="mono-num text-xs text-teal-300">+25 kt</span>
+        </div>
+        <input id="windSlider" type="range" min="-60" max="60" value="25" class="w-full" />
+      </div>
+
+      <!-- Lightning Frequency -->
+      <div>
+        <div class="flex justify-between items-center mb-1.5">
+          <label for="lightningSlider" class="text-xs font-medium text-slate-300 flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            Lightning Frequency
+          </label>
+          <span id="lightningValue" class="mono-num text-xs text-indigo-300">50%</span>
+        </div>
+        <input id="lightningSlider" type="range" min="0" max="100" value="50" class="w-full" />
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    /**
+     * ============================================================================
+     * ATMOSPHERIC STORM & LIGHTNING SIMULATION
+     * ============================================================================
+     * Features:
+     * 1. Multi-layered volumetric rolling storm clouds with dynamic internal
+     *    sheet-lightning illumination.
+     * 2. Midpoint-displacement fractal lightning generator with secondary
+     *    branches, multi-stroke flickering, and HDR-style additive glow.
+     * 3. 3D-parallax depth-sorted rain streaks influenced by wind shear.
+     * 4. Ground impact splashes, expanding water ripples, and wet surface
+     *    specular reflections.
+     * 5. Procedural Web Audio API synthesizer for continuous rain noise and
+     *    filtered low-frequency thunder rumbles (zero external audio files).
+     */
+
+    (function () {
+      'use strict';
+
+      // ------------------------------------------------------------------------
+      // 1. CANVAS & SIMULATION STATE SETUP
+      // ------------------------------------------------------------------------
+      const canvas = document.getElementById('stormCanvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+      let groundY = 0;
+
+      // User-controlled meteorological parameters
+      const state = {
+        rainIntensity: 0.65,       // 0.0 to 1.0
+        windSpeed: 25,             // -60 to +60
+        lightningFrequency: 0.50,  // 0.0 to 1.0
+        screenFlash: 0,            // Current ambient flash brightness (0..1)
+        flashX: 0.5,               // Normalized X position of latest strike
+        flashY: 0.2,               // Normalized Y position of cloud illumination
+        cameraShake: 0,            // Subtle screen tremor on close strikes
+        time: 0
+      };
+
+      // Entity pools
+      let raindrops = [];
+      let splashes = [];
+      let ripples = [];
+      let clouds = [];
+      let lightningBolts = [];
+      let cloudFlashes = [];
+
+      // Timer for automated lightning strikes
+      let nextLightningTimer = 2.0;
+
+      // ------------------------------------------------------------------------
+      // 2. PROCEDURAL WEB AUDIO ENGINE (Rain & Thunder Synthesizer)
+      // ------------------------------------------------------------------------
+      class StormAudioEngine {
+        constructor() {
+          this.ctx = null;
+          this.enabled = false;
+          this.rainGain = null;
+          this.rainFilter = null;
+          this.masterGain = null;
+        }
+
+        init() {
+          if (this.ctx) return;
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+
+          this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = 0.65;
+          this.masterGain.connect(this.ctx.destination);
+
+          // Create 3-second pink/brown noise buffer for realistic rainfall
+          const bufferSize = this.ctx.sampleRate * 3;
+          const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const output = noiseBuffer.getChannelData(0);
+          let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            b0 = 0.99886 * b0 + white * 0.0555179;
+            b1 = 0.99332 * b1 + white * 0.0750759;
+            b2 = 0.96900 * b2 + white * 0.1538520;
+            b3 = 0.86650 * b3 + white * 0.3104856;
+            b4 = 0.55000 * b4 + white * 0.5329522;
+            b5 = -0.7616 * b5 - white * 0.0168980;
+            output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.04;
+            b6 = white * 0.115926;
+          }
+
+          const whiteNoise = this.ctx.createBufferSource();
+          whiteNoise.buffer = noiseBuffer;
+          whiteNoise.loop = true;
+
+          // Lowpass filter shifts cutoff frequency based on rain intensity
+          this.rainFilter = this.ctx.createBiquadFilter();
+          this.rainFilter.type = 'lowpass';
+          this.rainFilter.frequency.value = 1200;
+
+          this.rainGain = this.ctx.createGain();
+          this.rainGain.gain.value = 0;
+
+          whiteNoise.connect(this.rainFilter);
+          this.rainFilter.connect(this.rainGain);
+          this.rainGain.connect(this.masterGain);
+          whiteNoise.start(0);
+        }
+
+        toggle() {
+          this.init();
+          if (!this.ctx) return false;
+
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+
+          this.enabled = !this.enabled;
+          this.updateRainSound(state.rainIntensity);
+          return this.enabled;
+        }
+
+        updateRainSound(intensity) {
+          if (!this.ctx || !this.rainGain) return;
+          const now = this.ctx.currentTime;
+          if (!this.enabled) {
+            this.rainGain.gain.setTargetAtTime(0, now, 0.15);
+            return;
+          }
+          // Scale rain volume and brightness smoothly
+          const targetGain = intensity * 0.45;
+          const targetFreq = 600 + intensity * 2400;
+          this.rainGain.gain.setTargetAtTime(targetGain, now, 0.2);
+          this.rainFilter.frequency.setTargetAtTime(targetFreq, now, 0.2);
+        }
+
+        playThunder(distanceFactor = 0.5) {
+          if (!this.enabled || !this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          // Delay thunder slightly based on distance (0.05s to 0.75s)
+          const delay = 0.05 + distanceFactor * 0.7;
+          const duration = 2.5 + Math.random() * 2.2;
+
+          // Generate burst noise for thunderclap
+          const sampleRate = this.ctx.sampleRate;
+          const length = Math.floor(sampleRate * duration);
+          const buffer = this.ctx.createBuffer(1, length, sampleRate);
+          const data = buffer.getChannelData(0);
+
+          let lastOut = 0;
+          for (let i = 0; i < length; i++) {
+            const t = i / sampleRate;
+            // Multi-peaked envelope for rolling thunder echoes
+            const crack = Math.exp(-t * 6.0);
+            const rumble = Math.exp(-t * 1.1) * (0.6 + 0.4 * Math.sin(t * 11) * Math.cos(t * 4.3));
+            const env = Math.max(crack, rumble * 0.75);
+            const white = Math.random() * 2 - 1;
+            // Brown-ish integration for deep sub-bass boom
+            lastOut = (lastOut + 0.06 * white) / 1.06;
+            data[i] = lastOut * env * 4.5;
+          }
+
+          const source = this.ctx.createBufferSource();
+          source.buffer = buffer;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          // Closer strikes have sharper crackle; distant ones are deep rumbles
+          filter.frequency.setValueAtTime(distanceFactor < 0.35 ? 650 : 260, now + delay);
+          filter.frequency.exponentialRampToValueAtTime(65, now + delay + duration);
+
+          const gain = this.ctx.createGain();
+          const peakVolume = Math.max(0.25, 1.0 - distanceFactor * 0.65);
+          gain.gain.setValueAtTime(0.001, now + delay);
+          gain.gain.linearRampToValueAtTime(peakVolume, now + delay + 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + delay + duration);
+
+          source.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.masterGain);
+          source.start(now + delay);
+        }
+      }
+
+      const audioEngine = new StormAudioEngine();
+
+      // ------------------------------------------------------------------------
+      // 3. RESIZE & RESPONSIVE CANVAS MANAGEMENT
+      // ------------------------------------------------------------------------
+      function handleResize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        // Ground horizon occupies bottom 16% of viewport
+        groundY = height * 0.84;
+
+        initClouds();
+        adjustRainPool();
+      }
+
+      // ------------------------------------------------------------------------
+      // 4. ROLLING VOLUMETRIC STORM CLOUDS
+      // ------------------------------------------------------------------------
+      function initClouds() {
+        clouds = [];
+        const cloudLayers = 3;
+        const cloudsPerLayer = Math.ceil(width / 180) + 4;
+
+        for (let layer = 0; layer < cloudLayers; layer++) {
+          const depth = (layer + 1) / cloudLayers; // 0.33 (back) to 1.0 (front)
+          for (let i = 0; i < cloudsPerLayer; i++) {
+            const radius = (90 + Math.random() * 110) * (0.7 + depth * 0.5);
+            const x = (i / cloudsPerLayer) * (width + 400) - 200 + (Math.random() - 0.5) * 80;
+            const y = height * (0.04 + layer * 0.075) + (Math.random() - 0.5) * 35;
+
+            // Pre-generate organic puff sub-circles for volumetric silhouette
+            const puffs = [];
+            const puffCount = 5 + Math.floor(Math.random() * 4);
+            for (let p = 0; p < puffCount; p++) {
+              const angle = (p / puffCount) * Math.PI * 2;
+              const dist = radius * (0.25 + Math.random() * 0.35);
+              puffs.push({
+                dx: Math.cos(angle) * dist,
+                dy: Math.sin(angle) * dist * 0.48,
+                r: radius * (0.55 + Math.random() * 0.4)
+              });
+            }
+
+            clouds.push({
+              x,
+              y,
+              radius,
+              depth,
+              layer,
+              puffs,
+              speedFactor: 0.18 + depth * 0.35,
+              illumination: 0
+            });
+          }
+        }
+      }
+
+      function updateAndDrawClouds(dt) {
+        const windDrift = state.windSpeed * 0.85;
+
+        for (let i = 0; i < clouds.length; i++) {
+          const c = clouds[i];
+          // Move clouds with wind + subtle baseline drift
+          const baseDrift = state.windSpeed >= 0 ? 8 : -8;
+          c.x += (baseDrift + windDrift) * c.speedFactor * dt;
+
+          const margin = c.radius * 2.2;
+          if (c.x > width + margin) c.x = -margin;
+          if (c.x < -margin) c.x = width + margin;
+
+          // Calculate proximity illumination from active lightning / sheet flashes
+          let localGlow = state.screenFlash * 0.35;
+          for (let f = 0; f < cloudFlashes.length; f++) {
+            const flash = cloudFlashes[f];
+            const dx = c.x - flash.x;
+            const dy = c.y - flash.y;
+            const dist = Math.hypot(dx, dy);
+            const influence = Math.max(0, 1 - dist / flash.radius);
+            localGlow += influence * influence * flash.intensity;
+          }
+          c.illumination = Math.min(1, localGlow);
+
+          // Render volumetric cloud puffs
+          const baseDark = 10 + c.layer * 5;
+          const litR = Math.round(baseDark + c.illumination * 135);
+          const litG = Math.round(baseDark + 4 + c.illumination * 155);
+          const litB = Math.round(baseDark + 14 + c.illumination * 210);
+
+          for (let p = 0; p < c.puffs.length; p++) {
+            const puff = c.puffs[p];
+            const px = c.x + puff.dx;
+            const py = c.y + puff.dy;
+
+            const grad = ctx.createRadialGradient(
+              px,
+              py - puff.r * 0.15,
+              puff.r * 0.1,
+              px,
+              py,
+              puff.r
+            );
+
+            const alpha = 0.72 + c.depth * 0.18;
+            grad.addColorStop(0, `rgba(${litR}, ${litG}, ${litB}, ${alpha})`);
+            grad.addColorStop(0.65, `rgba(${Math.round(litR * 0.65)}, ${Math.round(litG * 0.68)}, ${Math.round(litB * 0.75)}, ${alpha * 0.75})`);
+            grad.addColorStop(1, `rgba(6, 10, 18, 0)`);
+
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(px, py, puff.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      // ------------------------------------------------------------------------
+      // 5. FRACTAL BRANCHING LIGHTNING GENERATOR
+      // ------------------------------------------------------------------------
+      function generateBoltSegments(x1, y1, x2, y2, displace, depth, maxDepth, segments) {
+        if (depth >= maxDepth) {
+          segments.push({ x1, y1, x2, y2, depth });
+          return;
+        }
+
+        const midX = (x1 + x2) * 0.5 + (Math.random() - 0.5) * displace;
+        const midY = (y1 + y2) * 0.5 + (Math.random() - 0.5) * displace * 0.45;
+
+        generateBoltSegments(x1, y1, midX, midY, displace * 0.54, depth + 1, maxDepth, segments);
+        generateBoltSegments(midX, midY, x2, y2, displace * 0.54, depth + 1, maxDepth, segments);
+      }
+
+      function triggerLightning(customX = null, customTargetY = null) {
+        const startX = customX !== null
+          ? customX
+          : width * (0.12 + Math.random() * 0.76);
+        const startY = height * (0.06 + Math.random() * 0.12);
+
+        // 75% cloud-to-ground strikes, 25% intra-cloud / mid-air discharges
+        const isGroundStrike = customTargetY !== null || Math.random() < 0.78;
+        const endX = startX + (Math.random() - 0.5) * (width * 0.32) + state.windSpeed * 1.4;
+        const endY = customTargetY !== null
+          ? Math.max(startY + 80, customTargetY)
+          : (isGroundStrike ? groundY + Math.random() * (height - groundY) * 0.45 : height * (0.45 + Math.random() * 0.25));
+
+        const mainSegments = [];
+        const initialDisplacement = Math.min(width, height) * 0.16;
+        generateBoltSegments(startX, startY, endX, endY, initialDisplacement, 0, 7, mainSegments);
+
+        // Generate 2 to 5 secondary forked branches
+        const branches = [];
+        const branchCount = 2 + Math.floor(Math.random() * 4);
+        for (let b = 0; b < branchCount; b++) {
+          // Pick an origin point from the upper 70% of the main bolt
+          const idx = Math.floor(Math.random() * mainSegments.length * 0.75);
+          const origin = mainSegments[idx];
+          if (!origin) continue;
+
+          const angle = (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.65);
+          const length = (endY - origin.y1) * (0.35 + Math.random() * 0.45);
+          const bx2 = origin.x1 + Math.sin(angle) * length + (Math.random() - 0.5) * 60;
+          const by2 = origin.y1 + Math.cos(angle) * length;
+
+          const branchSegs = [];
+          generateBoltSegments(origin.x1, origin.y1, bx2, by2, initialDisplacement * 0.45, 0, 5, branchSegs);
+          branches.push({
+            segments: branchSegs,
+            thickness: 1.1 + Math.random() * 0.9
+          });
+        }
+
+        // Create volumetric cloud internal glow source
+        cloudFlashes.push({
+          x: startX,
+          y: startY + 20,
+          radius: Math.max(width, height) * 0.45,
+          intensity: 1.0,
+          life: 0.42,
+          maxLife: 0.42
+        });
+
+        // Push bolt object with multi-pulse flicker sequence
+        lightningBolts.push({
+          mainSegments,
+          branches,
+          endX,
+          endY,
+          isGroundStrike,
+          life: 0.38,
+          maxLife: 0.38,
+          flickerSeed: Math.random() * 100
+        });
+
+        // Trigger ambient sky flash & subtle camera tremor
+        const intensity = isGroundStrike ? 0.85 : 0.45;
+        state.screenFlash = Math.min(1, state.screenFlash + intensity);
+        state.flashX = startX / width;
+        state.flashY = startY / height;
+
+        if (isGroundStrike) {
+          state.cameraShake = 6.5;
+          // Add ground impact sparks/ripples at strike point
+          for (let s = 0; s < 14; s++) {
+            splashes.push({
+              x: endX,
+              y: endY,
+              vx: (Math.random() - 0.5) * 260,
+              vy: -80 - Math.random() * 190,
+              life: 0.45 + Math.random() * 0.25,
+              maxLife: 0.7,
+              isSpark: true
+            });
+          }
+        }
+
+        // Play synthesized thunder scaled by distance from screen center
+        const distFromCenter = Math.abs(startX - width * 0.5) / (width * 0.5);
+        audioEngine.playThunder(isGroundStrike ? distFromCenter * 0.5 : 0.65 + distFromCenter * 0.3);
+      }
+
+      function updateAndDrawLightning(dt) {
+        // Decay ambient flash & camera shake
+        state.screenFlash = Math.max(0, state.screenFlash - dt * 3.8);
+        state.cameraShake = Math.max(0, state.cameraShake - dt * 28);
+
+        // Update cloud flashes
+        for (let i = cloudFlashes.length - 1; i >= 0; i--) {
+          const cf = cloudFlashes[i];
+          cf.life -= dt;
+          cf.intensity = Math.max(0, cf.life / cf.maxLife);
+          if (cf.life <= 0) {
+            cloudFlashes.splice(i, 1);
+          }
+        }
+
+        // Render active lightning bolts
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+
+        for (let i = lightningBolts.length - 1; i >= 0; i--) {
+          const bolt = lightningBolts[i];
+          bolt.life -= dt;
+
+          if (bolt.life <= 0) {
+            lightningBolts.splice(i, 1);
+            continue;
+          }
+
+          const progress = 1 - bolt.life / bolt.maxLife;
+          // Realistic multi-stroke restrike flicker
+          const flicker = progress < 0.35
+            ? (Math.sin(progress * 65 + bolt.flickerSeed) > -0.3 ? 1.0 : 0.25)
+            : Math.pow(1 - progress, 1.6);
+
+          if (flicker <= 0.05) continue;
+
+          // Draw secondary branches first
+          for (let b = 0; b < bolt.branches.length; b++) {
+            const branch = bolt.branches[b];
+            drawBoltPath(branch.segments, branch.thickness, flicker * 0.75);
+          }
+
+          // Draw primary jagged channel
+          drawBoltPath(bolt.mainSegments, 2.8, flicker);
+
+          // Ground contact flash hotspot
+          if (bolt.isGroundStrike) {
+            const impactGrad = ctx.createRadialGradient(
+              bolt.endX, bolt.endY, 2,
+              bolt.endX, bolt.endY, 85
+            );
+            impactGrad.addColorStop(0, `rgba(240, 249, 255, ${0.95 * flicker})`);
+            impactGrad.addColorStop(0.3, `rgba(125, 211, 252, ${0.5 * flicker})`);
+            impactGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+            ctx.fillStyle = impactGrad;
+            ctx.beginPath();
+            ctx.arc(bolt.endX, bolt.endY, 85, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.restore();
+      }
+
+      function drawBoltPath(segments, baseWidth, alpha) {
+        if (!segments.length) return;
+
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Outer electric blue-violet corona
+        ctx.strokeStyle = `rgba(99, 102, 241, ${0.32 * alpha})`;
+        ctx.lineWidth = baseWidth * 5.5;
+        ctx.beginPath();
+        ctx.moveTo(segments[0].x1, segments[0].y1);
+        for (let i = 0; i < segments.length; i++) {
+          ctx.lineTo(segments[i].x2, segments[i].y2);
+        }
+        ctx.stroke();
+
+        // Mid sky-blue glow
+        ctx.strokeStyle = `rgba(125, 211, 252, ${0.65 * alpha})`;
+        ctx.lineWidth = baseWidth * 2.4;
+        ctx.stroke();
+
+        // Superheated white-hot plasma core
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.98 * alpha})`;
+        ctx.lineWidth = baseWidth;
+        ctx.stroke();
+      }
+
+      // ------------------------------------------------------------------------
+      // 6. RAIN PARTICLE SYSTEM & WATER SPLASHES / RIPPLES
+      // ------------------------------------------------------------------------
+      function createRaindrop(randomY = false) {
+        // z represents depth: 0.25 (distant mist/rain) to 1.0 (close foreground streaks)
+        const z = 0.25 + Math.random() * 0.75;
+        const spreadX = width * 0.45; // Extra horizontal buffer for strong wind angles
+        return {
+          x: -spreadX + Math.random() * (width + spreadX * 2),
+          y: randomY ? Math.random() * height : -20 - Math.random() * 120,
+          z,
+          vy: (580 + Math.random() * 340) * (0.55 + z * 0.65),
+          length: (12 + Math.random() * 16) * (0.45 + z * 0.75),
+          alpha: 0.14 + z * 0.36
+        };
+      }
+
+      function adjustRainPool() {
+        const maxDrops = Math.min(1800, Math.floor((width * height) / 950));
+        const targetCount = Math.floor(maxDrops * state.rainIntensity);
+
+        while (raindrops.length < targetCount) {
+          raindrops.push(createRaindrop(true));
+        }
+        if (raindrops.length > targetCount) {
+          raindrops.length = targetCount;
+        }
+      }
+
+      function spawnSplash(x, y, z) {
+        // Cap particles for smooth 60fps performance even on Tempest mode
+        if (splashes.length < 450) {
+          const dropletCount = z > 0.65 ? 3 : 2;
+          for (let i = 0; i < dropletCount; i++) {
+            const angle = -Math.PI * (0.15 + Math.random() * 0.7);
+            const speed = (35 + Math.random() * 75) * z;
+            splashes.push({
+              x,
+              y,
+              vx: Math.cos(angle) * speed + state.windSpeed * 0.35,
+              vy: Math.sin(angle) * speed,
+              life: 0.22 + Math.random() * 0.16,
+              maxLife: 0.38,
+              z,
+              isSpark: false
+            });
+          }
+        }
+
+        // Expanding perspective water ripple on wet ground
+        if (ripples.length < 180 && Math.random() < 0.65) {
+          ripples.push({
+            x,
+            y,
+            radius: 1,
+            maxRadius: (10 + Math.random() * 14) * z,
+            life: 0.45,
+            maxLife: 0.45
+          });
+        }
+      }
+
+      function updateAndDrawRain(dt) {
+        adjustRainPool();
+
+        const windVx = state.windSpeed * 8.5;
+        const spreadX = width * 0.45;
+
+        ctx.lineCap = 'round';
+
+        for (let i = 0; i < raindrops.length; i++) {
+          const drop = raindrops[i];
+          const vx = windVx * (0.5 + drop.z * 0.6);
+
+          drop.x += vx * dt;
+          drop.y += drop.vy * dt;
+
+          // Calculate ground impact plane based on depth (parallax perspective)
+          const impactY = groundY + drop.z * (height - groundY) * 0.92;
+
+          if (drop.y >= impactY) {
+            // Spawn water splash & ripple on ground hit
+            if (drop.x >= 0 && drop.x <= width) {
+              spawnSplash(drop.x, impactY, drop.z);
+            }
+            // Recycle drop back to top
+            drop.x = -spreadX + Math.random() * (width + spreadX * 2);
+            drop.y = -20 - Math.random() * 80;
+            continue;
+          }
+
+          // Wrap horizontally if blown off-screen
+          if (drop.x < -spreadX) drop.x += width + spreadX * 2;
+          if (drop.x > width + spreadX) drop.x -= width + spreadX * 2;
+
+          // Compute streak vector aligned with velocity
+          const speed = Math.hypot(vx, drop.vy);
+          const nx = vx / speed;
+          const ny = drop.vy / speed;
+
+          const x2 = drop.x - nx * drop.length;
+          const y2 = drop.y - ny * drop.length;
+
+          // Raindrops catch light during lightning flashes
+          const flashBoost = state.screenFlash * 0.35;
+          ctx.strokeStyle = `rgba(186, 220, 255, ${Math.min(0.85, drop.alpha + flashBoost)})`;
+          ctx.lineWidth = 0.7 + drop.z * 0.95;
+
+          ctx.beginPath();
+          ctx.moveTo(drop.x, drop.y);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
+      }
+
+      function updateAndDrawGroundEffects(dt) {
+        // 1. Render wet ground surface & lightning reflections
+        const groundGrad = ctx.createLinearGradient(0, groundY, 0, height);
+        const flashReflect = state.screenFlash * 0.25;
+        groundGrad.addColorStop(0, `rgba(${Math.round(12 + flashReflect * 90)}, ${Math.round(18 + flashReflect * 115)}, ${Math.round(30 + flashReflect * 165)}, 1)`);
+        groundGrad.addColorStop(0.25, '#070b14');
+        groundGrad.addColorStop(1, '#030509');
+
+        ctx.fillStyle = groundGrad;
+        ctx.fillRect(0, groundY, width, height - groundY);
+
+        // Specular horizon sheen
+        const horizonGrad = ctx.createLinearGradient(0, groundY - 4, 0, groundY + 14);
+        horizonGrad.addColorStop(0, 'rgba(148, 163, 184, 0)');
+        horizonGrad.addColorStop(0.5, `rgba(125, 211, 252, ${0.08 + state.screenFlash * 0.32})`);
+        horizonGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        ctx.fillStyle = horizonGrad;
+        ctx.fillRect(0, groundY - 4, width, 18);
+
+        // 2. Render perspective water ripples (ellipses)
+        for (let i = ripples.length - 1; i >= 0; i--) {
+          const r = ripples[i];
+          r.life -= dt;
+          if (r.life <= 0) {
+            ripples.splice(i, 1);
+            continue;
+          }
+          const t = 1 - r.life / r.maxLife;
+          const currR = r.radius + (r.maxRadius - r.radius) * t;
+          const alpha = (1 - t) * (0.28 + state.screenFlash * 0.25);
+
+          ctx.strokeStyle = `rgba(165, 215, 255, ${alpha})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          // Flatten vertical radius by 0.32 for 3D ground perspective
+          ctx.ellipse(r.x, r.y, currR, currR * 0.32, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // 3. Render ballistic water splash droplets & lightning sparks
+        const gravity = 480;
+        for (let i = splashes.length - 1; i >= 0; i--) {
+          const s = splashes[i];
+          s.life -= dt;
+          if (s.life <= 0) {
+            splashes.splice(i, 1);
+            continue;
+          }
+
+          s.vy += gravity * dt;
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+
+          const alpha = (s.life / s.maxLife) * (s.isSpark ? 0.95 : 0.55);
+          ctx.fillStyle = s.isSpark
+            ? `rgba(224, 242, 254, ${alpha})`
+            : `rgba(186, 224, 255, ${alpha})`;
+
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.isSpark ? 1.8 : 1.15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // ------------------------------------------------------------------------
+      // 7. SKY BACKGROUND & ATMOSPHERIC SCREEN FLASH
+      // ------------------------------------------------------------------------
+      function drawSkyBackdrop() {
+        // Deep stormy midnight sky gradient
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+        skyGrad.addColorStop(0, '#04070e');
+        skyGrad.addColorStop(0.55, '#09111f');
+        skyGrad.addColorStop(1, '#101b2e');
+
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, width, groundY + 2);
+
+        // Ambient radial sky flash when lightning discharges
+        if (state.screenFlash > 0.005) {
+          const fx = state.flashX * width;
+          const fy = state.flashY * height;
+          const flashRadius = Math.max(width, height) * 0.95;
+
+          const flashGrad = ctx.createRadialGradient(fx, fy, 10, fx, fy, flashRadius);
+          flashGrad.addColorStop(0, `rgba(210, 232, 255, ${state.screenFlash * 0.52})`);
+          flashGrad.addColorStop(0.45, `rgba(125, 175, 245, ${state.screenFlash * 0.26})`);
+          flashGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+
+          ctx.fillStyle = flashGrad;
+          ctx.fillRect(0, 0, width, height);
+        }
+      }
+
+      // ------------------------------------------------------------------------
+      // 8. MAIN ANIMATION LOOP
+      // ------------------------------------------------------------------------
+      let lastTimestamp = 0;
+
+      function animate(timestamp) {
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05); // Clamp dt to prevent tab-switch jumps
+        lastTimestamp = timestamp;
+        state.time += dt;
+
+        // Automated lightning scheduler based on frequency slider
+        if (state.lightningFrequency > 0.01) {
+          nextLightningTimer -= dt;
+          if (nextLightningTimer <= 0) {
+            triggerLightning();
+            // Occasionally trigger a rapid double-strike
+            if (Math.random() < 0.25 * state.lightningFrequency) {
+              setTimeout(() => triggerLightning(), 120 + Math.random() * 180);
+            }
+            // Interval scales from ~12s (low freq) down to ~0.9s (max freq)
+            const baseInterval = 11.5 * Math.pow(1 - state.lightningFrequency, 1.65) + 0.85;
+            nextLightningTimer = baseInterval * (0.55 + Math.random() * 0.9);
+          }
+        }
+
+        ctx.save();
+
+        // Apply subtle camera tremor on close ground strikes
+        if (state.cameraShake > 0.1) {
+          const shakeX = (Math.random() - 0.5) * state.cameraShake;
+          const shakeY = (Math.random() - 0.5) * state.cameraShake;
+          ctx.translate(shakeX, shakeY);
+        }
+
+        // Layer 1: Night sky & ambient flash glow
+        drawSkyBackdrop();
+
+        // Layer 2: Volumetric clouds illuminated from within
+        updateAndDrawClouds(dt);
+
+        // Layer 3: Fractal lightning bolts
+        updateAndDrawLightning(dt);
+
+        // Layer 4: Wet ground, reflections, ripples, and splashes
+        updateAndDrawGroundEffects(dt);
+
+        // Layer 5: Foreground & background wind-driven rain streaks
+        updateAndDrawRain(dt);
+
+        // Layer 6: Subtle atmospheric mist near horizon
+        const mistGrad = ctx.createLinearGradient(0, groundY - 45, 0, groundY + 15);
+        mistGrad.addColorStop(0, 'rgba(15, 23, 42, 0)');
+        mistGrad.addColorStop(0.7, `rgba(30, 45, 70, ${0.18 + state.rainIntensity * 0.22})`);
+        mistGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        ctx.fillStyle = mistGrad;
+        ctx.fillRect(0, groundY - 45, width, 60);
+
+        ctx.restore();
+
+        requestAnimationFrame(animate);
+      }
+
+      // ------------------------------------------------------------------------
+      // 9. USER INTERACTION & UI CONTROLS BINDING
+      // ------------------------------------------------------------------------
+      const rainSlider = document.getElementById('rainSlider');
+      const windSlider = document.getElementById('windSlider');
+      const lightningSlider = document.getElementById('lightningSlider');
+
+      const rainValue = document.getElementById('rainValue');
+      const windValue = document.getElementById('windValue');
+      const lightningValue = document.getElementById('lightningValue');
+
+      const strikeBtn = document.getElementById('strikeBtn');
+      const audioToggleBtn = document.getElementById('audioToggleBtn');
+      const audioIconOff = document.getElementById('audioIconOff');
+      const audioIconOn = document.getElementById('audioIconOn');
+      const audioLabel = document.getElementById('audioLabel');
+
+      const togglePanelBtn = document.getElementById('togglePanelBtn');
+      const controlPanel = document.getElementById('controlPanel');
+      const panelChevron = document.getElementById('panelChevron');
+      const presetButtons = document.querySelectorAll('.preset-btn');
+
+      function updateUIValues() {
+        rainSlider.value = Math.round(state.rainIntensity * 100);
+        windSlider.value = Math.round(state.windSpeed);
+        lightningSlider.value = Math.round(state.lightningFrequency * 100);
+
+        rainValue.textContent = `${Math.round(state.rainIntensity * 100)}%`;
+        const windPrefix = state.windSpeed > 0 ? '+' : '';
+        windValue.textContent = `${windPrefix}${Math.round(state.windSpeed)} kt`;
+        lightningValue.textContent = `${Math.round(state.lightningFrequency * 100)}%`;
+
+        audioEngine.updateRainSound(state.rainIntensity);
+      }
+
+      rainSlider.addEventListener('input', (e) => {
+        state.rainIntensity = parseInt(e.target.value, 10) / 100;
+        updateUIValues();
+      });
+
+      windSlider.addEventListener('input', (e) => {
+        state.windSpeed = parseInt(e.target.value, 10);
+        updateUIValues();
+      });
+
+      lightningSlider.addEventListener('input', (e) => {
+        state.lightningFrequency = parseInt(e.target.value, 10) / 100;
+        // Reset timer immediately if user increases frequency from 0
+        if (state.lightningFrequency > 0 && nextLightningTimer > 3) {
+          nextLightningTimer = 0.6;
+        }
+        updateUIValues();
+      });
+
+      // Manual Lightning Strike Button
+      strikeBtn.addEventListener('click', () => {
+        triggerLightning();
+      });
+
+      // Click or Tap anywhere on the canvas to summon lightning at that location
+      canvas.addEventListener('pointerdown', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const clickX = e.clientX - rect.left;
+        const clickY = e.clientY - rect.top;
+        triggerLightning(clickX, clickY > height * 0.25 ? clickY : null);
+      });
+
+      // Audio Toggle Handler
+      audioToggleBtn.addEventListener('click', () => {
+        const isOn = audioEngine.toggle();
+        audioIconOff.classList.toggle('hidden', isOn);
+        audioIconOn.classList.toggle('hidden', !isOn);
+        audioLabel.textContent = isOn ? 'Sound On' : 'Sound Off';
+        audioToggleBtn.classList.toggle('border-sky-400/50', isOn);
+      });
+
+      // Collapse / Expand Floating Control Panel
+      let panelOpen = true;
+      togglePanelBtn.addEventListener('click', () => {
+        panelOpen = !panelOpen;
+        if (panelOpen) {
+          controlPanel.classList.remove('translate-y-[120%]', 'opacity-0', 'pointer-events-none');
+          panelChevron.style.transform = 'rotate(0deg)';
+        } else {
+          controlPanel.classList.add('translate-y-[120%]', 'opacity-0', 'pointer-events-none');
+          panelChevron.style.transform = 'rotate(180deg)';
+        }
+      });
+
+      // Weather Presets
+      const presets = {
+        drizzle: { rain: 0.25, wind: 8, lightning: 0.12 },
+        storm: { rain: 0.65, wind: 25, lightning: 0.50 },
+        tempest: { rain: 1.0, wind: 54, lightning: 0.92 }
+      };
+
+      presetButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-preset');
+          const cfg = presets[key];
+          if (!cfg) return;
+
+          state.rainIntensity = cfg.rain;
+          state.windSpeed = cfg.wind;
+          state.lightningFrequency = cfg.lightning;
+          nextLightningTimer = 0.5;
+          updateUIValues();
+
+          // Highlight active preset pill
+          presetButtons.forEach((b) => {
+            b.className = 'preset-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800/70 hover:bg-slate-700/80 text-slate-300 transition';
+          });
+          btn.className = 'preset-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-500/25 border border-sky-400/40 text-sky-200 transition';
+
+          if (key === 'tempest') {
+            triggerLightning();
+          }
+        });
+      });
+
+      // Initialize on window load
+      window.addEventListener('resize', handleResize);
+      window.addEventListener('load', () => {
+        handleResize();
+        updateUIValues();
+        // Trigger an opening lightning flash shortly after load
+        setTimeout(() => triggerLightning(), 450);
+        requestAnimationFrame(animate);
+      });
+    })();
+  </script>
+</body>
+</html>
